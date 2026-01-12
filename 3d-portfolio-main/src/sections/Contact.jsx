@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+
 import emailjs from "@emailjs/browser";
+import { supabase } from "../config/supabase";
 
 import TitleHeader from "../components/TitleHeader";
 import ContactExperience from "../components/models/contact/ContactExperience";
@@ -20,22 +22,42 @@ const Contact = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true); // Show loading state
+    setLoading(true);
 
     try {
-      await emailjs.sendForm(
-        import.meta.env.VITE_APP_EMAILJS_SERVICE_ID,
-        import.meta.env.VITE_APP_EMAILJS_TEMPLATE_ID,
-        formRef.current,
-        import.meta.env.VITE_APP_EMAILJS_PUBLIC_KEY
-      );
+      // 1. Send email via EmailJS (optional, keeping existing functionality)
+      try {
+        await emailjs.sendForm(
+          import.meta.env.VITE_APP_EMAILJS_SERVICE_ID,
+          import.meta.env.VITE_APP_EMAILJS_TEMPLATE_ID,
+          formRef.current,
+          import.meta.env.VITE_APP_EMAILJS_PUBLIC_KEY
+        );
+      } catch (emailError) {
+        console.error("EmailJS Error (non-blocking):", emailError);
+      }
 
-      // Reset form and stop loading
+      // 2. Save to Supabase
+      const { error } = await supabase
+        .from('contact_submissions')
+        .insert([
+          {
+            name: form.name,
+            email: form.email,
+            message: form.message
+          }
+        ]);
+
+      if (error) throw error;
+
+      alert("Message sent successfully!");
       setForm({ name: "", email: "", message: "" });
+
     } catch (error) {
-      console.error("EmailJS Error:", error); // Optional: show toast
+      console.error("Submission Error:", error);
+      alert("Failed to send message. Please try again.");
     } finally {
-      setLoading(false); // Always stop loading, even on error
+      setLoading(false);
     }
   };
 
